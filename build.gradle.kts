@@ -5,17 +5,23 @@ plugins {
 group = "dev.karilaa"
 
 repositories {
-    mavenCentral()
-    maven("https://repo.papermc.io/repository/maven-public/") {
-        content {
+    exclusiveContent {
+        forRepository { maven("https://repo.papermc.io/repository/maven-public/") }
+        filter {
             includeGroup("io.papermc.paper")
             includeGroup("com.mojang")
             includeGroup("net.md-5")
         }
     }
-    maven("https://repo.bluecolored.de/releases/") {
-        content { includeGroup("de.bluecolored") }
+    exclusiveContent {
+        forRepository { maven("https://repo.bluecolored.de/releases/") }
+        filter { includeGroup("de.bluecolored") }
     }
+    // Shared GitHub runners can hit Maven Central's IP-based rate limit on cold builds.
+    if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    }
+    mavenCentral()
 }
 
 val paperVersion = providers.gradleProperty("paperVersion").getOrElse("26.3.build.277-stable")

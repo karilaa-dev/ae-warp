@@ -66,7 +66,7 @@ class PluginTest {
     @BeforeEach
     void start() {
         server = MockBukkit.mock();
-        plugin = loadClassic();
+        plugin = MockBukkit.load(AeWarpPlugin.class);
         assertTrue(plugin.isEnabled());
         alice = server.addPlayer("Alice");
         alice.setLocale(Locale.forLanguageTag("ru-RU"));

@@ -2,8 +2,6 @@ package dev.karilaa.aewarp;
 
 import static dev.karilaa.aewarp.Messages.*;
 import static dev.karilaa.aewarp.Visibility.*;
-import static net.kyori.adventure.text.Component.text;
-import static net.kyori.adventure.text.format.NamedTextColor.GRAY;
 
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -76,7 +74,7 @@ final class WarpCommands implements BasicCommand {
         }
         if (!allowed(player, USE)) return;
         if (args.length == 0) {
-            menus.global(player);
+            menus.home(player);
             return;
         }
         String sub = Warp.key(args[0]);
@@ -103,21 +101,18 @@ final class WarpCommands implements BasicCommand {
                 else if (args.length == 3) byPlayer(player, args[1], args[2]);
                 else error(player, "error.usage.go");
             }
-            case "help" -> help(player);
+            case "help" -> menus.help(player);
             default -> {
                 if (args.length == 1) shortcutTravel(player, args[0], true);
                 else if (args.length == 2) byPlayer(player, args[0], args[1]);
-                else help(player);
+                else menus.help(player);
             }
         }
     }
 
     private void defaults(Player player, String[] args) {
         if (args.length == 1) {
-            Visibility current = index.defaultFor(player.getUniqueId());
-            Lang lang = Lang.of(player);
-            player.sendMessage(lang.line("chat.default.current", GRAY, lang.tr(current.key))
-                    .append(text("  ")).append(defaultLinks(lang)));
+            menus.defaults(player);
         } else if (args.length == 2 && (args[1].equalsIgnoreCase("hidden") || args[1].equalsIgnoreCase("profile"))) {
             actions.setDefault(player, args[1].equalsIgnoreCase("hidden"), () -> {});
         } else {

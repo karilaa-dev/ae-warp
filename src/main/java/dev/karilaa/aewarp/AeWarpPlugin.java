@@ -40,12 +40,18 @@ public class AeWarpPlugin extends JavaPlugin implements Listener {
 
         actions = new WarpActions(this, store, overlay::refresh);
         var travel = new WarpTravel(this, store.index());
-        var menus = new WarpMenus(store.index(), actions, travel, new WarpDialogs(this, store.index()));
+        var dialogs = new WarpDialogs(store.index(), actions, travel, this::showDialog);
+        var menus = new WarpMenus(store.index(), actions, travel, dialogs,
+                getConfig().getBoolean("hybrid-menus", true));
         new WarpCommands(store.index(), menus, actions, travel).register(this);
         manager.registerEvents(this, this);
         manager.registerEvents(travel, this);
         manager.registerEvents(new ChestMenu.Events(this), this);
         getServer().getOnlinePlayers().forEach(actions::rememberName);
+    }
+
+    void showDialog(DialogMenu menu) {
+        menu.show(this);
     }
 
     @EventHandler

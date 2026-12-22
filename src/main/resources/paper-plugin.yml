@@ -1,6 +1,7 @@
 name: AeWarp
 version: '${version}'
 main: dev.karilaa.aewarp.AeWarpPlugin
+bootstrapper: dev.karilaa.aewarp.WarpBootstrap
 api-version: '26.1.2'
 description: Персональные варпы, профили игроков и публичный каталог
 dependencies:

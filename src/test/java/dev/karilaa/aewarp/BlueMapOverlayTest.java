@@ -46,7 +46,7 @@ class BlueMapOverlayTest {
     void onlyPublicWarpsReachEachCorrectMapAcrossLifecycleAndMoves() throws Exception {
         var server = MockBukkit.mock();
         MockBukkit.createMockPlugin("BlueMap");
-        var plugin = MockBukkit.load(AeWarpPlugin.class);
+        var plugin = loadClassic();
         var player = server.addPlayer("Alice");
         var origin = player.getLocation();
         var custom = new WorldMock(WorldCreator.ofKey(new NamespacedKey("ae", "islands")));

@@ -14,6 +14,9 @@ final class Messages {
     static final String CREATE = "aewarp.create";
     static final String PUBLISH = "aewarp.publish";
 
+    static final List<String> HELP_LINES = List.of("help.setwarp", "help.warp", "help.player", "help.all",
+            "help.unpublished", "help.go", "help.edit", "help.publish");
+
     private Messages() {}
 
     static void error(CommandSender sender, String key, Object... args) {
@@ -56,8 +59,7 @@ final class Messages {
         player.sendMessage(Component.empty().append(link(lang.tr("help.title"), "/warp"))
                 .append(text("    ")).append(link(lang.tr("list.mine"), "/warp mine"))
                 .append(text("    ")).append(link(lang.tr("help.create"), "/warp create")));
-        for (String key : List.of("help.setwarp", "help.warp", "help.player", "help.all",
-                "help.unpublished", "help.go", "help.edit", "help.publish")) {
+        for (String key : HELP_LINES) {
             player.sendMessage(lang.line(key, GRAY));
         }
         player.sendMessage(lang.line("help.defaults", GRAY).append(text("  ")).append(defaultLinks(lang)));

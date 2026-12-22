@@ -17,7 +17,6 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
-import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.ItemStack;
 
 final class WarpMenus {
@@ -26,12 +25,44 @@ final class WarpMenus {
     private final WarpActions actions;
     private final WarpTravel travel;
     private final WarpDialogs dialogs;
+    private final boolean hybrid;
 
-    WarpMenus(WarpIndex index, WarpActions actions, WarpTravel travel, WarpDialogs dialogs) {
+    WarpMenus(WarpIndex index, WarpActions actions, WarpTravel travel, WarpDialogs dialogs, boolean hybrid) {
         this.index = index;
         this.actions = actions;
         this.travel = travel;
         this.dialogs = dialogs;
+        this.hybrid = hybrid;
+    }
+
+    void home(Player player) {
+        if (hybrid) dialogs.home(player, this);
+        else global(player);
+    }
+
+    void help(Player player) {
+        if (hybrid) dialogs.help(player, () -> home(player));
+        else Messages.help(player);
+    }
+
+    void defaults(Player player) {
+        if (hybrid) {
+            dialogs.defaults(player, () -> home(player));
+        } else {
+            Visibility current = index.defaultFor(player.getUniqueId());
+            Lang lang = Lang.of(player);
+            player.sendMessage(lang.line("chat.default.current", GRAY, lang.tr(current.key))
+                    .append(text("  ")).append(defaultLinks(lang)));
+        }
+    }
+
+    void search(Player player) {
+        search(player, WarpSearch.EMPTY, () -> home(player));
+    }
+
+    private void search(Player player, WarpSearch previous, Runnable back) {
+        dialogs.search(player, previous, query -> browse(player, new Listing("search.results", "",
+                () -> query.results(index, player.getUniqueId()), () -> search(player, query, back)), 0), back);
     }
 
     void global(Player player) {
@@ -39,7 +70,7 @@ final class WarpMenus {
     }
 
     void mine(Player player) {
-        profile(player, player.getUniqueId(), player.getName(), () -> global(player));
+        profile(player, player.getUniqueId(), player.getName(), hybrid ? null : () -> global(player));
     }
 
     void profile(Player player, String nickname) {
@@ -66,11 +97,11 @@ final class WarpMenus {
     void choose(Player player, String name) {
         UUID viewer = player.getUniqueId();
         browse(player, new Listing("list.choose", "", () -> index.matches(viewer, name),
-                () -> global(player)), 0);
+                hybrid ? null : () -> global(player)), 0);
     }
 
     void all(Player player, boolean unpublishedOnly) {
-        all(player, unpublishedOnly, () -> players(player));
+        all(player, unpublishedOnly, hybrid ? null : () -> players(player));
     }
 
     private void all(Player player, boolean unpublishedOnly, Runnable back) {
@@ -110,7 +141,8 @@ final class WarpMenus {
             menu.button(22, item(Material.MAP, GRAY, lang.tr("list.no.players"),
                     lang.line("list.empty.return", YELLOW)), () -> global(player));
         }
-        footer(player, menu, page, "list.players.count", n -> players(player, n), () -> global(player));
+        footer(player, menu, page, "list.players.count", n -> players(player, n), hybrid ? null : () -> global(player));
+        dialogs.invalidate(player);
         menu.open(player);
     }
 
@@ -163,6 +195,7 @@ final class WarpMenus {
         boolean global = listing.key().equals("list.global");
         boolean mine = listing.key().equals("list.mine");
         boolean inProfile = listing.key().equals("list.profile");
+        boolean results = listing.key().equals("search.results");
         menu.frame(0);
         menu.frame(5);
         menu.button(0, selected(item(Material.COMPASS, AQUA, lang.tr("list.global"),
@@ -178,15 +211,20 @@ final class WarpMenus {
             if (click == ClickType.LEFT) players(player);
             else dialogs.profile(player, name -> profile(player, name), reload);
         });
-        boolean hidden = index.defaultFor(player.getUniqueId()) == HIDDEN;
-        menu.button(8, item(hidden ? Material.IRON_DOOR : Material.OAK_DOOR, GOLD,
-                lang.tr(hidden ? "list.hide.on" : "list.hide.off"),
-                lang.line(hidden ? "list.hide.hidden" : "list.hide.profile", GRAY),
-                lang.line("list.hide.existing", GRAY),
-                lang.line("list.hide.toggle", YELLOW)), () ->
-                actions.setDefault(player, !hidden, () -> {
-                    if (menu.showing(player)) reload.run();
-                }));
+        if (hybrid) {
+            menu.button(8, item(Material.WRITABLE_BOOK, GOLD, lang.tr("search.title"),
+                    lang.line("search.hint", GRAY)), results ? listing.back() : () -> search(player, WarpSearch.EMPTY, reload));
+        } else {
+            boolean hidden = index.defaultFor(player.getUniqueId()) == HIDDEN;
+            menu.button(8, item(hidden ? Material.IRON_DOOR : Material.OAK_DOOR, GOLD,
+                    lang.tr(hidden ? "list.hide.on" : "list.hide.off"),
+                    lang.line(hidden ? "list.hide.hidden" : "list.hide.profile", GRAY),
+                    lang.line("list.hide.existing", GRAY),
+                    lang.line("list.hide.toggle", YELLOW)), () ->
+                    actions.setDefault(player, !hidden, () -> {
+                        if (menu.showing(player)) reload.run();
+                    }));
+        }
 
         int first = page.number() * PAGE_SIZE;
         for (int i = 0; i < PAGE_SIZE && first + i < warps.size(); i++) {
@@ -208,7 +246,10 @@ final class WarpMenus {
             });
         }
         if (warps.isEmpty()) {
-            if (mine) {
+            if (results) {
+                menu.button(22, item(Material.MAP, GRAY, lang.tr("search.empty"),
+                        lang.line("search.retry", YELLOW)), listing.back());
+            } else if (mine) {
                 menu.button(22, item(Material.MAP, GREEN, lang.tr("list.empty.mine"),
                         lang.line("list.empty.mine.hint", GRAY)), () -> create(player, reload));
             } else if (global) {
@@ -222,6 +263,7 @@ final class WarpMenus {
         }
 
         footer(player, menu, page, "list.count", n -> browse(player, listing, n), listing.back());
+        dialogs.invalidate(player);
         menu.open(player);
     }
 
@@ -234,6 +276,8 @@ final class WarpMenus {
                 () -> navigate.accept(n + 1));
         if (back != null) {
             menu.button(47, item(Material.ARROW, AQUA, lang.tr("button.back")), back);
+        } else if (hybrid) {
+            menu.button(47, item(Material.NETHER_STAR, AQUA, lang.tr("dialog.home")), () -> home(player));
         } else {
             menu.button(47, item(Material.BOOK, GOLD, lang.tr("list.help"),
                     lang.line("card.left", GRAY), lang.line("list.help.right", GRAY),
@@ -247,18 +291,21 @@ final class WarpMenus {
         menu.button(51, item(Material.BARRIER, RED, lang.tr("list.close")), () -> player.closeInventory());
     }
 
-    private ItemStack card(Player viewer, Warp warp, boolean inProfile) {
-        Lang lang = Lang.of(viewer);
-        Destination point = warp.destination();
-        Material icon = switch (point.worldKey()) {
+    static Material worldIcon(Destination point) {
+        return switch (point.worldKey()) {
             case "minecraft:overworld" -> Material.GRASS_BLOCK;
             case "minecraft:the_nether" -> Material.NETHERRACK;
             case "minecraft:the_end" -> Material.END_STONE;
             default -> Material.LODESTONE;
         };
+    }
+
+    private ItemStack card(Player viewer, Warp warp, boolean inProfile) {
+        Lang lang = Lang.of(viewer);
+        Destination point = warp.destination();
         boolean loaded = viewer.getServer().getWorld(point.worldId()) != null;
         boolean owner = viewer.getUniqueId().equals(warp.ownerId());
-        return item(loaded ? icon : Material.GRAY_CONCRETE, color(warp.visibility()), warp.name(),
+        return item(loaded ? worldIcon(point) : Material.GRAY_CONCRETE, color(warp.visibility()), warp.name(),
                 text(warp.ownerName(), WHITE).append(text("  ")).append(lang.line(warp.visibility().key, color(warp.visibility()))),
                 text(point.worldKey(), GRAY), text(point.coordinates(), GRAY),
                 lang.line(loaded ? "card.left" : "card.unloaded", loaded ? AQUA : RED),
@@ -269,14 +316,9 @@ final class WarpMenus {
         create(player, () -> mine(player));
     }
 
-    private void create(Player player, Runnable back) {
+    void create(Player player, Runnable back) {
         if (!allowed(player, CREATE)) return;
-        dialogs.create(player, (name, onlyMe) ->
-                actions.create(player, name, Optional.of(onlyMe), warp -> {
-                    // Do not replace another inventory opened while the save was in flight.
-                    InventoryType type = player.getOpenInventory().getType();
-                    if (type == InventoryType.CRAFTING || type == InventoryType.CREATIVE) edit(player, warp);
-                }), back);
+        dialogs.create(player, warp -> edit(player, warp), back);
     }
 
     void edit(Player player, Warp warp) {
@@ -284,6 +326,10 @@ final class WarpMenus {
     }
 
     private void edit(Player player, Warp warp, Runnable back) {
+        if (hybrid) {
+            dialogs.edit(player, warp, back);
+            return;
+        }
         if (!warp.ownerId().equals(player.getUniqueId()) || !index.isCurrent(player.getUniqueId(), warp)) {
             error(player, "error.unavailable");
             return;
@@ -307,6 +353,7 @@ final class WarpMenus {
         menu.button(23, item(Material.LAVA_BUCKET, RED, lang.tr("edit.remove"),
                 lang.line("edit.confirm", GRAY)), () -> confirm(player, warp, true, back));
         menu.button(31, item(Material.ARROW, AQUA, lang.tr("button.back")), back);
+        dialogs.invalidate(player);
         menu.open(player);
     }
 
@@ -324,7 +371,7 @@ final class WarpMenus {
                 });
     }
 
-    private static NamedTextColor color(Visibility visibility) {
+    static NamedTextColor color(Visibility visibility) {
         return switch (visibility) {
             case HIDDEN -> LIGHT_PURPLE;
             case PROFILE -> AQUA;
@@ -337,6 +384,10 @@ final class WarpMenus {
     }
 
     private void confirm(Player player, Warp warp, boolean delete, Runnable back) {
+        if (hybrid) {
+            dialogs.confirm(player, warp, delete, back);
+            return;
+        }
         Lang lang = Lang.of(player);
         String key = delete ? "confirm.delete" : "confirm.move";
         var menu = new ChestMenu(player, 3, lang.tr(key + ".title"));
@@ -350,6 +401,7 @@ final class WarpMenus {
                     else actions.move(player, warp, done);
                 });
         menu.button(15, item(Material.LIME_CONCRETE, GREEN, lang.tr("confirm.cancel")), () -> edit(player, warp, back));
+        dialogs.invalidate(player);
         menu.open(player);
     }
 }

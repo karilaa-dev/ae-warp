@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +18,21 @@ class LangTest {
             values.load(new InputStreamReader(input, StandardCharsets.UTF_8));
         }
         return values;
+    }
+
+    @Test
+    void inGameCopyHasNoMapReferencesOrDotSeparators() throws IOException {
+        for (String language : new String[]{"ru", "en"}) {
+            Properties strings = read(language);
+            for (String key : strings.stringPropertyNames()) {
+                String value = strings.getProperty(key).toLowerCase(Locale.ROOT);
+                assertFalse(value.contains("bluemap"), key);
+                assertFalse(value.matches(".*[.\\u00b7\\u2022\\u2219\\u22c5\\u2026].*"), key);
+                if (!key.startsWith("map.")) {
+                    assertFalse(value.contains("map") || value.contains("карт"), key);
+                }
+            }
+        }
     }
 
     @Test

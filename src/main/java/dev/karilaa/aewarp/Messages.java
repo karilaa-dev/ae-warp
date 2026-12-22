@@ -34,16 +34,16 @@ final class Messages {
     static void created(Player player, Warp warp) {
         Lang lang = Lang.of(player);
         player.sendMessage(lang.line("chat.created", GREEN, warp.name()).appendSpace()
+                .append(link(lang.tr("chat.settings"), "/warp edit " + warp.name())).appendNewline()
                 .append(lang.line(warp.visibility() == Visibility.HIDDEN
-                        ? "chat.created.hidden" : "chat.created.profile", GRAY)).appendSpace()
-                .append(link(lang.tr("chat.settings"), "/warp edit " + warp.name())));
+                        ? "chat.created.hidden" : "chat.created.profile", GRAY)));
     }
 
     static void defaultChanged(Player player, Visibility visibility) {
         Lang lang = Lang.of(player);
         player.sendMessage(lang.line(visibility == Visibility.HIDDEN
                         ? "chat.default.hidden" : "chat.default.profile", GREEN)
-                .appendSpace().append(lang.line("list.hide.existing", GRAY)));
+                .appendNewline().append(lang.line("list.hide.existing", GRAY)));
     }
 
     static Component defaultLinks(Lang lang) {
@@ -54,9 +54,10 @@ final class Messages {
     static void help(Player player) {
         Lang lang = Lang.of(player);
         player.sendMessage(Component.empty().append(link(lang.tr("help.title"), "/warp"))
-                .append(text("  ·  ", DARK_GRAY)).append(link(lang.tr("list.mine"), "/warp mine"))
-                .append(text("  ·  ", DARK_GRAY)).append(link(lang.tr("help.create"), "/warp create")));
-        for (String key : List.of("help.setwarp", "help.warp", "help.player", "help.all", "help.go", "help.edit", "help.publish")) {
+                .append(text("    ")).append(link(lang.tr("list.mine"), "/warp mine"))
+                .append(text("    ")).append(link(lang.tr("help.create"), "/warp create")));
+        for (String key : List.of("help.setwarp", "help.warp", "help.player", "help.all",
+                "help.unpublished", "help.go", "help.edit", "help.publish")) {
             player.sendMessage(lang.line(key, GRAY));
         }
         player.sendMessage(lang.line("help.defaults", GRAY).append(text("  ")).append(defaultLinks(lang)));

@@ -6,6 +6,8 @@ import static dev.karilaa.aewarp.Visibility.*;
 import static net.kyori.adventure.text.Component.text;
 import static net.kyori.adventure.text.format.NamedTextColor.*;
 
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,7 +19,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.SkullMeta;
 
 final class WarpMenus {
     private static final int PAGE_SIZE = 28;
@@ -103,13 +104,7 @@ final class WarpMenus {
         int first = page.number() * PAGE_SIZE;
         for (int i = 0; i < PAGE_SIZE && first + i < entries.size(); i++) {
             WarpIndex.Profile owner = entries.get(first + i);
-            ItemStack head = item(Material.PLAYER_HEAD, AQUA, owner.name(),
-                    lang.line("list.player.count", GRAY, owner.count()), lang.line("list.player.open", YELLOW));
-            Player online = player.getServer().getPlayer(owner.id());
-            if (online != null && player.canSee(online)) {
-                head.editMeta(SkullMeta.class, meta -> meta.setPlayerProfile(online.getPlayerProfile()));
-            }
-            menu.button(slot(i), head, () -> profile(player, owner.id(), owner.name(), reload));
+            menu.button(slot(i), playerHead(player, owner), () -> profile(player, owner.id(), owner.name(), reload));
         }
         if (entries.isEmpty()) {
             menu.button(22, item(Material.MAP, GRAY, lang.tr("list.no.players"),
@@ -117,6 +112,29 @@ final class WarpMenus {
         }
         footer(player, menu, page, "list.players.count", n -> players(player, n), () -> global(player));
         menu.open(player);
+    }
+
+    static ItemStack playerHead(Player viewer, WarpIndex.Profile owner) {
+        Lang lang = Lang.of(viewer);
+        ItemStack head = item(Material.PLAYER_HEAD, AQUA, owner.name(),
+                lang.line("list.player.count", GRAY, owner.count()), lang.line("list.player.open", YELLOW));
+        head.setData(DataComponentTypes.PROFILE, headProfile(viewer, owner));
+        return head;
+    }
+
+    private static ResolvableProfile headProfile(Player viewer, WarpIndex.Profile owner) {
+        Player online = viewer.getServer().getPlayer(owner.id());
+        if (online != null && viewer.canSee(online)) {
+            var profile = online.getPlayerProfile();
+            if (profile.hasTextures()) return ResolvableProfile.resolvableProfile(profile);
+        }
+        // A single identifier lets the client resolve and cache the skin. Supplying both
+        // UUID and name would freeze an empty profile. Offline-mode UUIDs are local to the server.
+        var profile = ResolvableProfile.resolvableProfile();
+        if (owner.id().version() == 3 && owner.name().matches("[A-Za-z0-9_]{1,16}")) {
+            return profile.name(owner.name()).build();
+        }
+        return profile.uuid(owner.id()).build();
     }
 
     private record Listing(String key, String nickname, Supplier<List<Warp>> load, Runnable back) {}
@@ -241,7 +259,7 @@ final class WarpMenus {
         boolean loaded = viewer.getServer().getWorld(point.worldId()) != null;
         boolean owner = viewer.getUniqueId().equals(warp.ownerId());
         return item(loaded ? icon : Material.GRAY_CONCRETE, color(warp.visibility()), warp.name(),
-                text(warp.ownerName() + "  •  " + lang.tr(warp.visibility().key), color(warp.visibility())),
+                text(warp.ownerName(), WHITE).append(text("  ")).append(lang.line(warp.visibility().key, color(warp.visibility()))),
                 text(point.worldKey(), GRAY), text(point.coordinates(), GRAY),
                 lang.line(loaded ? "card.left" : "card.unloaded", loaded ? AQUA : RED),
                 lang.line(owner ? "card.settings" : inProfile ? "card.back" : "card.profile", YELLOW));
@@ -253,8 +271,7 @@ final class WarpMenus {
 
     private void create(Player player, Runnable back) {
         if (!allowed(player, CREATE)) return;
-        boolean hidden = index.defaultFor(player.getUniqueId()) == HIDDEN;
-        dialogs.create(player, hidden, (name, onlyMe) ->
+        dialogs.create(player, (name, onlyMe) ->
                 actions.create(player, name, Optional.of(onlyMe), warp -> {
                     // Do not replace another inventory opened while the save was in flight.
                     InventoryType type = player.getOpenInventory().getType();

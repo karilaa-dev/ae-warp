@@ -40,7 +40,7 @@ public class AeWarpPlugin extends JavaPlugin implements Listener {
 
         actions = new WarpActions(this, store, overlay::refresh);
         var travel = new WarpTravel(this, store.index());
-        var menus = new WarpMenus(store.index(), actions, travel, new WarpDialogs(this));
+        var menus = new WarpMenus(store.index(), actions, travel, new WarpDialogs(this, store.index()));
         new WarpCommands(store.index(), menus, actions, travel).register(this);
         manager.registerEvents(this, this);
         manager.registerEvents(travel, this);

@@ -58,11 +58,11 @@ class BlueMapOverlayTest {
         normal.put("other", foreign);
 
         run(player, "setwarp secret", "Created");
-        run(player, "warp hide secret", "Only you");
+        run(player, "warp hide secret", Lang.EN.tr("visibility.hidden.hint"));
         run(player, "setwarp unlisted", "Created");
         player.setLocation(new Location(custom, -19.125, 76, 10.5, 27, 8));
         run(player, "setwarp island", "Created");
-        run(player, "warp publish island", "BlueMap");
+        run(player, "warp publish island", Lang.EN.tr("visibility.public.hint"));
         assertTrue(islandDay.isEmpty());
         api.start();
         server.getScheduler().performOneTick();
@@ -72,7 +72,7 @@ class BlueMapOverlayTest {
         assertEquals(islandDay, islandNight);
         String id = islandDay.get(SET_ID).getMarkers().keySet().iterator().next();
         var marker = assertInstanceOf(POIMarker.class, islandDay.get(SET_ID).get(id));
-        assertEquals("island • Alice", marker.getLabel());
+        assertEquals("island (Alice)", marker.getLabel());
         assertTrue(marker.getDetail().contains("/warp go Alice island"));
         assertEquals(-19.125, marker.getPosition().getX());
         assertEquals(76, marker.getPosition().getY());
@@ -104,15 +104,15 @@ class BlueMapOverlayTest {
         assertEquals(1, normal.get(SET_ID).getMarkers().size());
         run(player, "warp unpublish island", "profile");
         assertEquals(Map.of("other", foreign), normal);
-        run(player, "warp publish island", "BlueMap");
-        run(player, "warp hide island", "Only you");
+        run(player, "warp publish island", Lang.EN.tr("visibility.public.hint"));
+        run(player, "warp hide island", Lang.EN.tr("visibility.hidden.hint"));
         assertEquals(Map.of("other", foreign), normal);
-        run(player, "warp publish island", "BlueMap");
+        run(player, "warp publish island", Lang.EN.tr("visibility.public.hint"));
         assertTrue(player.performCommand("delwarp island"));
         clicks.simulateInventoryClick(11);
         expectMessage(player, "Deleted");
         assertEquals(Map.of("other", foreign), normal);
-        run(player, "warp publish unlisted", "BlueMap");
+        run(player, "warp publish unlisted", Lang.EN.tr("visibility.public.hint"));
         assertNotNull(normal.get(SET_ID));
         server.getPluginManager().disablePlugin(plugin);
         assertEquals(Map.of("other", foreign), normal);

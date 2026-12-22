@@ -3,10 +3,13 @@ package dev.karilaa.aewarp;
 import static dev.karilaa.aewarp.TestCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.destroystokyo.paper.profile.ProfileProperty;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.entity.TeleportFlag;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
@@ -112,10 +115,47 @@ class PluginTest {
     }
 
     @Test
+    void directoryHeadsHaveDistinctProfilesForOfflineAndOnlineOwners() {
+        run(alice, "setwarp home", Lang.RU.tr("chat.created", "home"));
+        run(bob, "setwarp home", Lang.EN.tr("chat.created", "home"));
+        UUID aliceId = alice.getUniqueId();
+        assertTrue(alice.disconnect());
+        assertTrue(bob.performCommand("warp player"));
+        // InventoryMock clones only ItemMeta, so verify Paper components before the mock copies the item.
+        var offline = WarpMenus.playerHead(bob, new WarpIndex.Profile(aliceId, "Alice", 1))
+                .getData(DataComponentTypes.PROFILE);
+        var online = WarpMenus.playerHead(bob, new WarpIndex.Profile(bob.getUniqueId(), "Bob", 1))
+                .getData(DataComponentTypes.PROFILE);
+        assertNotNull(offline);
+        assertNotNull(online);
+        assertEquals(aliceId, offline.uuid());
+        assertNull(offline.name());
+        assertTrue(offline.properties().isEmpty());
+        assertEquals(bob.getUniqueId(), online.uuid());
+        assertEquals("Alice", title(bob, 10));
+        click(bob, 10, ClickType.LEFT);
+        assertEquals("home", title(bob, 10));
+    }
+
+    @Test
+    void directoryKeepsServerTexturesAndUsesNamesForOfflineModeIds() {
+        var property = new ProfileProperty("textures", "dGVzdA==");
+        alice.getPlayerProfile().setProperty(property);
+        var live = WarpMenus.playerHead(bob, new WarpIndex.Profile(alice.getUniqueId(), "Alice", 1))
+                .getData(DataComponentTypes.PROFILE);
+        assertTrue(live.properties().contains(property));
+        var local = new WarpIndex.Profile(UUID.fromString("12345678-1234-3123-8123-123456789abc"), "Local", 1);
+        var dynamic = WarpMenus.playerHead(bob, local).getData(DataComponentTypes.PROFILE);
+        assertEquals("Local", dynamic.name());
+        assertNull(dynamic.uuid());
+        assertTrue(dynamic.properties().isEmpty());
+    }
+
+    @Test
     void directoryFiltersProfilesOfflinePlayersAndStaleClicks() {
         run(alice, "setwarp A", "Варп «A» создан");
         run(alice, "setwarp B", "Варп «B» создан");
-        run(alice, "warp publish B", "общем списке");
+        run(alice, "warp publish B", Lang.RU.tr("visibility.public.hint"));
         run(alice, "warp default hidden", "будут скрыты");
         run(alice, "warp create secret", "только вам");
         assertTrue(bob.performCommand("warps"));
@@ -156,7 +196,7 @@ class PluginTest {
         click(alice, 10, ClickType.RIGHT);
         assertEquals("Парк", title(alice, 4));
         click(alice, 15, ClickType.LEFT);
-        expectMessage(alice, "общем списке");
+        expectMessage(alice, Lang.RU.tr("visibility.public.hint"));
         assertTrue(bob.performCommand("warp"));
         assertEquals("Парк", title(bob, 10));
         click(alice, 13, ClickType.LEFT);
@@ -248,7 +288,7 @@ class PluginTest {
     void tabCompletionSharesTheSameAccessChecksAsCommands() {
         run(alice, "setwarp garden", "создан");
         run(alice, "setwarp park", "создан");
-        run(alice, "warp publish park", "общем списке");
+        run(alice, "warp publish park", Lang.RU.tr("visibility.public.hint"));
         run(alice, "setwarp bunker", "создан");
         run(alice, "warp hide bunker", "только вам");
         List<String> shortNames = suggestions(bob, "warp ");
@@ -266,9 +306,9 @@ class PluginTest {
     void ambiguousPublicNameOpensPickerAndProfilesAreClickable() {
         PlayerMock carol = server.addPlayer("Carol");
         run(alice, "setwarp hub", "создан");
-        run(alice, "warp publish hub", "общем списке");
+        run(alice, "warp publish hub", Lang.RU.tr("visibility.public.hint"));
         run(carol, "setwarp hub", "Created");
-        run(carol, "warp publish hub", "on BlueMap");
+        run(carol, "warp publish hub", Lang.EN.tr("visibility.public.hint"));
         assertTrue(bob.performCommand("warp hub"));
         assertNull(bob.pending);
         assertEquals("hub", title(bob, 10));
@@ -307,7 +347,7 @@ class PluginTest {
     @Test
     void moveRequiresConfirmationAndRemainsOwnedAndPublished() {
         run(alice, "setwarp base", "создан");
-        run(alice, "warp publish base", "общем списке");
+        run(alice, "warp publish base", Lang.RU.tr("visibility.public.hint"));
         Location target = new Location(alice.getWorld(), 123, 70, -81, 90, 15);
         alice.setLocation(target);
         assertTrue(alice.performCommand("warp edit base"));
@@ -322,24 +362,24 @@ class PluginTest {
     void unpublishNeverExposesAHiddenWarpAndShowDoesNotUnpublish() {
         run(alice, "warp default hidden", "будут скрыты");
         run(alice, "setwarp secret", "только вам");
-        run(alice, "warp unpublish secret", "Видимость осталась прежней");
+        run(alice, "warp unpublish secret", Lang.RU.tr("error.not.public"));
         assertTrue(bob.performCommand("warp all"));
         assertNull(menu(bob).getItem(10));
         run(bob, "warp Alice secret", "unavailable");
-        run(alice, "warp publish secret", "общем списке");
-        run(alice, "warp show secret", "Видимость осталась прежней");
+        run(alice, "warp publish secret", Lang.RU.tr("visibility.public.hint"));
+        run(alice, "warp show secret", Lang.RU.tr("error.not.hidden"));
         assertTrue(bob.performCommand("warp"));
         assertEquals("secret", title(bob, 10));
     }
 
     @Test
     void reservedNamesWorkAndAutomaticPublicationIsNotAnOption() {
-        run(alice, "warp default public", "Выберите");
+        run(alice, "warp default public", Lang.RU.tr("error.usage.default"));
         run(alice, "setwarp mine", "Виден в профиле");
         run(alice, "setwarp MINE", "уже есть");
         assertTrue(bob.performCommand("warp"));
         assertNull(menu(bob).getItem(10));
-        run(alice, "warp publish mine", "общем списке");
+        run(alice, "warp publish mine", Lang.RU.tr("visibility.public.hint"));
         assertTrue(bob.performCommand("warp mine"));
         assertNull(menu(bob).getItem(10));
         assertTrue(bob.performCommand("warp go mine"));

@@ -2,7 +2,7 @@ name: AeWarp
 version: '${version}'
 main: dev.karilaa.aewarp.AeWarpPlugin
 api-version: '26.1.2'
-description: Варпы игроков с профилями и публикацией на BlueMap
+description: Персональные варпы, профили игроков и публичный каталог
 dependencies:
   server:
     BlueMap:
@@ -17,5 +17,5 @@ permissions:
     description: Создавать и переносить свои варпы
     default: true
   aewarp.publish:
-    description: Публиковать свои варпы в общем списке и на BlueMap
+    description: Публиковать свои варпы в общем списке
     default: true

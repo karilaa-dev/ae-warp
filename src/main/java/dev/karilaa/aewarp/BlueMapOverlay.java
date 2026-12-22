@@ -57,7 +57,7 @@ final class BlueMapOverlay implements MapOverlay {
             String owner = escape(warp.ownerName());
             String name = escape(warp.name());
             set.put(warp.id(), POIMarker.builder()
-                    .label(name + " • " + owner)
+                    .label(name + " (" + owner + ")")
                     .detail("<b>" + name + "</b><br>" + lang.tr("map.owner", owner)
                             + "<br><code>/warp go " + owner + " " + name + "</code>")
                     .position(point.x(), point.y(), point.z()).build());
